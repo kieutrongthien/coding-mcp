@@ -8,14 +8,17 @@ Security updates are provided for the latest `master` branch and the latest tagg
 
 Please do not open public issues for security vulnerabilities.
 
-Report privately with:
+Report privately through GitHub's private vulnerability reporting: [open a private security advisory](https://github.com/kieutrongthien/coding-mcp/security/advisories/new).
+Only the maintainers can see the report.
+
+Please include:
 
 - Affected version or commit
 - Reproduction steps
 - Impact assessment
 - Any proposed remediation
 
-If private reporting channels are not configured yet, open a minimal issue asking maintainers to establish a private disclosure channel before sharing details.
+If you cannot use GitHub's private reporting, open a minimal issue that contains no technical details and ask the maintainers for another private channel.
 
 ## Security Expectations
 
