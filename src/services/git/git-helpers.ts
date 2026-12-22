@@ -19,3 +19,14 @@ export function validateCommitMessage(message: string): void {
     throw new ValidationError("Commit message is too short");
   }
 }
+
+/**
+ * Values that end up as positional git arguments (refs, branches, remotes, tags) must not
+ * be parsed by git as options: `--output=<file>` or `--receive-pack=<cmd>` would write files
+ * or run programs.
+ */
+export function assertSafeGitArg(value: string, label: string): void {
+  if (!value || value.startsWith("-") || /[\0\r\n]/.test(value)) {
+    throw new ValidationError(`Invalid ${label}`, { label });
+  }
+}

@@ -12,7 +12,7 @@ export const appConfigSchema = z
     enableOtel: z.boolean().default(false),
     otelServiceName: z.string().default("coding-mcp"),
     otelExporterOtlpEndpoint: z.string().default("http://localhost:4318/v1/traces"),
-    otelExporterOtlpHeaders: z.record(z.string()).default({}),
+    otelExporterOtlpHeaders: z.record(z.string(), z.string()).default({}),
     enableAuth: z.boolean().default(false),
     authHeaderName: z.string().default("x-api-key"),
     authApiKeys: z
@@ -27,12 +27,22 @@ export const appConfigSchema = z
     httpHost: z.string().default("127.0.0.1"),
     httpPort: z.number().int().positive().default(3000),
     httpMode: z.enum(["streamable", "sse"]).default("streamable"),
+    publicBaseUrl: z
+      .string()
+      .url()
+      .refine((value) => /^https?:\/\//i.test(value), "PUBLIC_BASE_URL must start with http:// or https://")
+      .optional(),
+    trustProxy: z.boolean().default(false),
+    allowInsecureHttp: z.boolean().default(false),
+    allowedHosts: z.array(z.string()).default([]),
+    allowedOrigins: z.array(z.string()).default([]),
     maxFileSize: z.number().int().positive().default(1024 * 1024),
     maxOutputSize: z.number().int().positive().default(128 * 1024),
     commandTimeoutMs: z.number().int().positive().default(120_000),
     retryMaxAttempts: z.number().int().positive().default(2),
     retryBaseDelayMs: z.number().int().positive().default(200),
     allowedCommands: z.array(z.string()).default([]),
+    commandEnvPassthrough: z.array(z.string()).default([]),
     protectedPaths: z.array(z.string()).default([]),
     logLevel: z.string().default("info"),
     registryFile: z.string().default(path.join(defaultDataDir, "registry.json")),

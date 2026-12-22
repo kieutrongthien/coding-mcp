@@ -50,9 +50,9 @@ export async function handlePublicAuthEndpoints(input: {
         registration_endpoint: `${baseUrl}/oauth/register`,
         grant_types_supported: ["client_credentials"],
         token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"],
-        response_types_supported: [],
-        scopes_supported: ["read", "write", "admin"],
-        code_challenge_methods_supported: ["S256"]
+        // Machine-to-machine only: there is no authorization endpoint, so no response types,
+        // no PKCE, and no scopes (the role comes from the API key itself).
+        response_types_supported: []
       },
       { "access-control-allow-origin": "*" }
     );
@@ -60,7 +60,17 @@ export async function handlePublicAuthEndpoints(input: {
   }
 
   if (req.method === "POST" && parsedUrl.pathname === "/oauth/token") {
-    const params = new URLSearchParams(await readRequestBody(req, 4096));
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(await readRequestBody(req, MAX_OAUTH_BODY_BYTES));
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        sendJson(res, 413, { error: "invalid_request", error_description: "Request body too large" }, { connection: "close" });
+        return true;
+      }
+      throw error;
+    }
+
     if (params.get("grant_type") !== "client_credentials") {
       sendJson(res, 400, { error: "unsupported_grant_type" });
       return true;
@@ -112,15 +122,29 @@ export async function handlePublicAuthEndpoints(input: {
   return false;
 }
 
-async function readRequestBody(req: IncomingMessage, maxBytes: number): Promise<string> {
-  let body = "";
-  for await (const chunk of req) {
-    body += chunk as string;
-    if (body.length > maxBytes) {
-      break;
-    }
+const MAX_OAUTH_BODY_BYTES = 4096;
+
+class RequestBodyTooLargeError extends Error {
+  constructor() {
+    super("Request body too large");
+    this.name = "RequestBodyTooLargeError";
   }
-  return body;
+}
+
+async function readRequestBody(req: IncomingMessage, maxBytes: number): Promise<string> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+    total += buffer.byteLength;
+    if (total > maxBytes) {
+      throw new RequestBodyTooLargeError();
+    }
+    chunks.push(buffer);
+  }
+
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 function resolveOAuthClientSecret(params: URLSearchParams, authorizationHeader: string | string[] | undefined): string | null {

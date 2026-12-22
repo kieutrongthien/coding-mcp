@@ -31,4 +31,29 @@ describe("OpenTelemetry config parsing", () => {
     const config = loadConfig();
     expect(config.httpHost).toBe("127.0.0.1");
   });
+
+  it("reads PUBLIC_BASE_URL and TRUST_PROXY, defaulting to no proxy trust", () => {
+    process.env.PROJECTS_ROOTS = process.cwd();
+    delete process.env.PUBLIC_BASE_URL;
+    delete process.env.TRUST_PROXY;
+    const defaults = loadConfig();
+    expect(defaults.publicBaseUrl).toBeUndefined();
+    expect(defaults.trustProxy).toBe(false);
+
+    process.env.PUBLIC_BASE_URL = "https://mcp.example.com";
+    process.env.TRUST_PROXY = "true";
+    expect(loadConfig()).toMatchObject({ publicBaseUrl: "https://mcp.example.com", trustProxy: true });
+
+    delete process.env.PUBLIC_BASE_URL;
+    delete process.env.TRUST_PROXY;
+  });
+
+  it("rejects a PUBLIC_BASE_URL that is not http(s)", () => {
+    process.env.PROJECTS_ROOTS = process.cwd();
+    process.env.PUBLIC_BASE_URL = "javascript:alert(1)";
+
+    expect(() => loadConfig()).toThrow("Invalid configuration");
+
+    delete process.env.PUBLIC_BASE_URL;
+  });
 });

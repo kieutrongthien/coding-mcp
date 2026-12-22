@@ -5,6 +5,7 @@ import { ValidationError } from "../../core/errors.js";
 import type { CommandResult } from "../../core/types.js";
 import { truncateText } from "../../core/policies.js";
 import { isTransientError, retryWithBackoff } from "../../core/retry.js";
+import { buildChildEnv } from "../../core/child-env.js";
 
 export interface GitRunInput {
   projectPath: string;
@@ -15,7 +16,17 @@ export interface GitRunInput {
   retryBaseDelayMs: number;
 }
 
+export interface GitRunnerOptions {
+  /** Names of parent environment variables the operator lets git see (COMMAND_ENV_PASSTHROUGH). */
+  envPassthrough?: readonly string[];
+}
+
+// What git legitimately needs beyond the basics: credentials agents, proxies, TLS roots and its own GIT_* settings.
+const GIT_ENV_NAMES = ["SSH_AUTH_SOCK", "SSH_ASKPASS", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR"];
+
 export class GitRunner {
+  constructor(private readonly options: GitRunnerOptions = {}) {}
+
   async run(input: GitRunInput): Promise<CommandResult> {
     assertGitRepo(input.projectPath);
 
@@ -37,7 +48,13 @@ export class GitRunner {
     return await new Promise<CommandResult>((resolve, reject) => {
       const child = spawn("git", input.args, {
         cwd: input.projectPath,
-        env: process.env,
+        env: buildChildEnv(process.env, {
+          passthrough: this.options.envPassthrough,
+          allow: GIT_ENV_NAMES,
+          allowPrefixes: ["GIT_"],
+          // A server has no terminal: git must fail instead of waiting for a password on /dev/tty.
+          overrides: { GIT_TERMINAL_PROMPT: "0" }
+        }),
         shell: false
       });
 

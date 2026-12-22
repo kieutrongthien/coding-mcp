@@ -40,4 +40,10 @@ export class JsonRegistryStore {
   getLastModifiedMs(): number {
     return fs.statSync(this.filePath).mtimeMs;
   }
+
+  /** Cheap change detector (mtime + size) so callers can skip re-reading an unchanged file. */
+  getSignature(): string {
+    const stat = fs.statSync(this.filePath);
+    return `${stat.mtimeMs}:${stat.size}`;
+  }
 }

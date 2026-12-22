@@ -8,7 +8,7 @@ export const responseEnvelopeSchema = z.union([
     ok: z.literal(true),
     operation: z.string(),
     project_id: z.string().optional(),
-    data: z.record(z.any()),
+    data: z.record(z.string(), z.any()),
     warnings: z.array(z.string()),
     errors: z.array(z.string()),
     request_id: z.string().optional(),
@@ -19,7 +19,7 @@ export const responseEnvelopeSchema = z.union([
     operation: z.string(),
     error_code: z.string(),
     message: z.string(),
-    details: z.record(z.any()).optional(),
+    details: z.record(z.string(), z.any()).optional(),
     request_id: z.string().optional(),
     duration_ms: z.number().optional()
   })

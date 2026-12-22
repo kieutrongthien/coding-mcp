@@ -8,6 +8,7 @@ import { ProjectScanner } from "./project-scanner.js";
 export class ProjectRegistryService {
   private projects = new Map<string, ProjectMetadata>();
   private roots = new Set<string>();
+  private loadedSignature: string;
 
   constructor(
     private readonly scanner: ProjectScanner,
@@ -29,6 +30,7 @@ export class ProjectRegistryService {
     }
 
     this.scanner.setRoots([...this.roots]);
+    this.loadedSignature = store.getSignature();
   }
 
   listRoots(): string[] {
@@ -56,7 +58,7 @@ export class ProjectRegistryService {
 
     if (!projectId) {
       this.projects = new Map(scanned.map((project) => [project.id, project]));
-      this.store.save(this.getSortedRoots(), [...this.projects.values()]);
+      this.persist();
       return { refreshed: scanned.length, projects: this.listProjects() };
     }
 
@@ -66,7 +68,7 @@ export class ProjectRegistryService {
     }
 
     this.projects.set(found.id, found);
-    this.store.save(this.getSortedRoots(), [...this.projects.values()]);
+    this.persist();
     return { refreshed: 1, projects: [found] };
   }
 
@@ -118,11 +120,29 @@ export class ProjectRegistryService {
     }
   }
 
+  private persist(): void {
+    this.store.save(this.getSortedRoots(), [...this.projects.values()]);
+    this.loadedSignature = this.store.getSignature();
+  }
+
+  // Other processes (the CLI's init/add/remove) write the same registry file, so pick up their
+  // changes, but only re-read when the file really changed.
   private syncFromStoreIfChanged(): void {
+    const signature = this.store.getSignature();
+    if (signature === this.loadedSignature) {
+      return;
+    }
+
     const persisted = this.store.load();
+    this.loadedSignature = signature;
     this.projects = new Map(persisted.projects.map((project) => [project.id, project]));
-    this.roots = new Set(persisted.roots.map((root) => path.resolve(root)));
-    this.scanner.setRoots(this.getSortedRoots());
+
+    // A registry without roots (first run, or reset) must not wipe the roots this process was
+    // configured with (PROJECTS_ROOTS): keep them so the next refresh still scans them.
+    if (persisted.roots.length > 0) {
+      this.roots = new Set(persisted.roots.map((root) => path.resolve(root)));
+      this.scanner.setRoots(this.getSortedRoots());
+    }
   }
 
   private getSortedRoots(): string[] {

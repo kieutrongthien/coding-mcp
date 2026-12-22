@@ -27,7 +27,7 @@ export function registerCommandTools(server: any, services: AppServices): void {
       const result = await services.commands.run({
         command: args.command,
         args: args.args,
-        cwd: args.cwd ? `${project.absolute_path}/${args.cwd}` : project.absolute_path,
+        cwd: services.filesystem.resolveWorkingDirectory(project, args.cwd),
         timeoutMs: args.timeout_ms ?? services.config.commandTimeoutMs,
         maxOutputSize: services.config.maxOutputSize,
         retryMaxAttempts: services.config.retryMaxAttempts,

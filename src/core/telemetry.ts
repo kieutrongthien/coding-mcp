@@ -1,6 +1,6 @@
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { Resource } from "@opentelemetry/resources";
+import { resourceFromAttributes } from "@opentelemetry/resources";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import type { AppLogger } from "./logger.js";
@@ -25,18 +25,17 @@ export function createTelemetryService(config: TelemetryConfig, logger: AppLogge
     };
   }
 
-  const provider = new NodeTracerProvider({
-    resource: new Resource({
-      "service.name": config.serviceName
-    })
-  });
-
   const exporter = new OTLPTraceExporter({
     url: config.endpoint,
     headers: config.headers
   });
 
-  provider.addSpanProcessor(new BatchSpanProcessor(exporter));
+  const provider = new NodeTracerProvider({
+    resource: resourceFromAttributes({
+      "service.name": config.serviceName
+    }),
+    spanProcessors: [new BatchSpanProcessor(exporter)]
+  });
   provider.register();
 
   const tracer = trace.getTracer(config.serviceName);

@@ -3,7 +3,7 @@ import path from "node:path";
 import fg from "fast-glob";
 import { lookup as lookupMime } from "mime-types";
 import { ValidationError } from "../../core/errors.js";
-import { truncateText } from "../../core/policies.js";
+import { assertSafeGlob, truncateText } from "../../core/policies.js";
 import type { ProjectMetadata } from "../../core/types.js";
 import { PathGuard } from "./path-guard.js";
 
@@ -100,6 +100,11 @@ export class FileSystemService {
   constructor(private readonly pathGuard: PathGuard) {}
 
   private async listProjectFiles(project: ProjectMetadata, includeGlob: string, excludeGlob?: string): Promise<string[]> {
+    assertSafeGlob(includeGlob);
+    if (excludeGlob) {
+      assertSafeGlob(excludeGlob);
+    }
+
     const cacheKey = createCacheKey(project.absolute_path, includeGlob, excludeGlob);
     const now = Date.now();
     const cached = this.fileListCache.get(cacheKey);
@@ -114,6 +119,21 @@ export class FileSystemService {
     });
 
     return files;
+  }
+
+  /** Directory a command may run in: inside the project (symlinks resolved), and really a directory. */
+  resolveWorkingDirectory(project: ProjectMetadata, relativePath?: string): string {
+    if (!relativePath) {
+      return project.absolute_path;
+    }
+
+    const target = this.pathGuard.resolve(project.absolute_path, relativePath);
+    this.pathGuard.assertExists(target);
+    if (!fs.statSync(target).isDirectory()) {
+      throw new ValidationError("Working directory is not a directory", { cwd: relativePath });
+    }
+
+    return target;
   }
 
   readFileForResource(project: ProjectMetadata, relativePath: string, maxBytes: number): ResourceFileReadResult {

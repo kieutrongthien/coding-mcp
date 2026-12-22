@@ -34,20 +34,14 @@ export interface AppServices {
   createContext: (operation: string, projectId?: string) => RequestContext;
 }
 
-export function bootstrap(configPath?: string, overrides?: ConfigOverrides): AppServices {
-  const config = loadConfig(configPath, overrides);
-  const logger = createLogger({ level: config.logLevel });
+export interface BootstrapOptions {
+  /** The stdio transport owns stdout for JSON-RPC, so it must log to stderr. */
+  logDestination?: "stdout" | "stderr";
+}
 
-  const localhostHosts = new Set(["127.0.0.1", "localhost", "::1"]);
-  if (config.enableHttp && !config.enableAuth && !localhostHosts.has(config.httpHost)) {
-    logger.warn(
-      {
-        host: config.httpHost,
-        port: config.httpPort
-      },
-      "HTTP transport is exposed without auth; enable auth or bind to localhost"
-    );
-  }
+export function bootstrap(configPath?: string, overrides?: ConfigOverrides, options: BootstrapOptions = {}): AppServices {
+  const config = loadConfig(configPath, overrides);
+  const logger = createLogger({ level: config.logLevel, destination: options.logDestination });
 
   const audit = new AuditLogger(path.resolve(config.auditLogFile), logger);
   const locks = new ProjectLockManager();
@@ -64,14 +58,16 @@ export function bootstrap(configPath?: string, overrides?: ConfigOverrides): App
   const filesystem = new FileSystemService(pathGuard);
   const patch = new PatchService(pathGuard);
 
-  const git = new GitService(new GitRunner(), {
+  const git = new GitService(new GitRunner({ envPassthrough: config.commandEnvPassthrough }), {
     timeoutMs: config.commandTimeoutMs,
     maxOutputSize: config.maxOutputSize,
     retryMaxAttempts: config.retryMaxAttempts,
     retryBaseDelayMs: config.retryBaseDelayMs
   });
 
-  const commands = new CommandRunnerService(new CommandPolicy({ allowedCommands: config.allowedCommands }));
+  const commands = new CommandRunnerService(new CommandPolicy({ allowedCommands: config.allowedCommands }), {
+    envPassthrough: config.commandEnvPassthrough
+  });
   const authz = new AuthzService({
     enabled: config.enableAuth,
     headerName: config.authHeaderName,

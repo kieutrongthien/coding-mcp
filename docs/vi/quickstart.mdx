@@ -43,10 +43,10 @@ coding-mcp remove /projects/my-repo
 
 ## Khởi động server
 
-HTTP mode (cho remote agents):
+HTTP mode (cho remote agents). Server từ chối lắng nghe ngoài localhost nếu không bật xác thực:
 
 ```bash
-coding-mcp serve --transport http --host 0.0.0.0 --port 4000 --mode streamable
+ENABLE_AUTH=true AUTH_API_KEYS=change-me:admin:ops coding-mcp serve --transport http --host 0.0.0.0 --port 4000 --mode streamable
 ```
 
 STDIO mode (cho local agents như Cursor hoặc Claude Desktop):

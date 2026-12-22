@@ -64,8 +64,8 @@ coding-mcp init /projects
 Start the server:
 
 ```bash
-# HTTP transport (for remote agents)
-coding-mcp serve --transport http --host 0.0.0.0 --port 4000 --mode streamable
+# HTTP transport (for remote agents). Listening beyond localhost requires authentication.
+ENABLE_AUTH=true AUTH_API_KEYS=change-me:admin:ops coding-mcp serve --transport http --host 0.0.0.0 --port 4000 --mode streamable
 
 # STDIO transport (for local agents like Cursor or Claude Desktop)
 coding-mcp serve --transport stdio
@@ -256,17 +256,23 @@ Use environment variables directly or provide a JSON/YAML config file via `MCP_C
 | `HTTP_HOST` | HTTP server bind address (default `127.0.0.1`). |
 | `HTTP_PORT` | HTTP server port (default `3000`). |
 | `HTTP_MODE` | HTTP transport mode: `streamable` or `sse`. |
+| `PUBLIC_BASE_URL` | Public URL clients use to reach the server (for example `https://mcp.example.com`). Used in OAuth discovery metadata and the `WWW-Authenticate` challenge. Set it when the server runs behind a reverse proxy. If unset, it is derived from the `Host` header. |
+| `TRUST_PROXY` | `true` to trust `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-For` from a reverse proxy you control. Default `false`: those headers are ignored. |
 | `MAX_FILE_SIZE` | Maximum file size for read operations (bytes). |
 | `MAX_OUTPUT_SIZE` | Maximum command or resource output size (bytes). |
 | `COMMAND_TIMEOUT_MS` | Timeout for command execution (milliseconds). |
 | `RETRY_MAX_ATTEMPTS` | Number of retry attempts for transient failures. |
 | `RETRY_BASE_DELAY_MS` | Base delay between retries (milliseconds). |
 | `ALLOWED_COMMANDS` | Comma-separated list of commands permitted by `run_command_safe`. |
-| `PROTECTED_PATHS` | Comma-separated path patterns that cannot be modified. |
+| `COMMAND_ENV_PASSTHROUGH` | Comma-separated names of environment variables that commands and git may inherit. Child processes only get a basic allowlist (`PATH`, `HOME`, `LANG`, toolchain locations...), never the server's secrets: `AUTH_*` and `OTEL_EXPORTER_OTLP_HEADERS` are never passed, even if listed. Add names here such as `GITHUB_TOKEN` only if commands really need them. |
+| `ALLOW_INSECURE_HTTP` | `true` to let the HTTP server listen beyond localhost **without** authentication. Default `false`: the server refuses to start in that configuration. |
+| `ALLOWED_HOSTS` | Comma-separated host names accepted in the `Host` header (for example `mcp.example.com`). On a localhost bind, `localhost` and the listen address are always accepted. Protects against DNS rebinding. |
+| `ALLOWED_ORIGINS` | Comma-separated browser origins accepted in the `Origin` header (for example `https://app.example.com`). Requests without an `Origin` header (non-browser clients) are never affected. |
+| `PROTECTED_PATHS` | Comma-separated path patterns that cannot be modified. `.git` (at any depth) is always protected, whatever this is set to. |
 | `LOG_LEVEL` | Log verbosity: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Path to the project registry JSON file. |
 | `AUDIT_LOG_FILE` | Path to the audit log for mutating operations. |
-| `HTTP_REQUEST_LOG_FILE` | Path to the HTTP request log. |
+| `HTTP_REQUEST_LOG_FILE` | Path to the HTTP request log. Owner-only (0600), rotated to `<file>.1` at 10 MB. It records the method, path (no query string), status and a few non-sensitive headers; credentials are never logged. |
 
 ### Security settings
 

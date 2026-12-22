@@ -16,17 +16,23 @@ Bạn có thể dùng `.env`, biến môi trường, hoặc `MCP_CONFIG_PATH` v�
 | `HTTP_HOST` | Địa chỉ bind của HTTP server. Mặc định: `127.0.0.1`. |
 | `HTTP_PORT` | Cổng của HTTP server. Mặc định: `3000`. |
 | `HTTP_MODE` | Chế độ HTTP transport: `streamable` hoặc `sse`. |
+| `PUBLIC_BASE_URL` | URL công khai mà client dùng để truy cập server (ví dụ `https://mcp.example.com`). Dùng trong metadata OAuth discovery và header `WWW-Authenticate`. Nên đặt khi server chạy sau reverse proxy. Nếu không đặt, giá trị được suy ra từ header `Host`. |
+| `TRUST_PROXY` | `true` để tin `X-Forwarded-Host`, `X-Forwarded-Proto` và `X-Forwarded-For` từ reverse proxy do bạn kiểm soát. Mặc định `false`: các header này bị bỏ qua. |
 | `MAX_FILE_SIZE` | Kích thước file tối đa cho thao tác đọc (bytes). |
 | `MAX_OUTPUT_SIZE` | Kích thước output tối đa cho command hoặc resource (bytes). |
 | `COMMAND_TIMEOUT_MS` | Timeout cho việc thực thi command (milliseconds). |
 | `RETRY_MAX_ATTEMPTS` | Số lần retry khi gặp lỗi tạm thời. |
 | `RETRY_BASE_DELAY_MS` | Thời gian chờ cơ bản giữa các lần retry (milliseconds). |
 | `ALLOWED_COMMANDS` | Danh sách lệnh cho phép bởi `run_command_safe`, phân tách bằng dấu phẩy. |
-| `PROTECTED_PATHS` | Pattern đường dẫn không thể sửa đổi, phân tách bằng dấu phẩy. |
+| `COMMAND_ENV_PASSTHROUGH` | Tên các biến môi trường mà lệnh và git được kế thừa, phân tách bằng dấu phẩy. Process con chỉ nhận một danh sách cơ bản (`PATH`, `HOME`, `LANG`, vị trí toolchain...) và không bao giờ thấy secret của server: `AUTH_*` và `OTEL_EXPORTER_OTLP_HEADERS` không được truyền kể cả khi liệt kê. Chỉ thêm tên như `GITHUB_TOKEN` khi lệnh thật sự cần. |
+| `ALLOW_INSECURE_HTTP` | `true` để HTTP server lắng nghe ngoài localhost mà **không** có xác thực. Mặc định `false`: server từ chối khởi động với cấu hình đó. |
+| `ALLOWED_HOSTS` | Tên host được chấp nhận trong header `Host` (ví dụ `mcp.example.com`), phân tách bằng dấu phẩy. Khi bind localhost, `localhost` và địa chỉ lắng nghe luôn được chấp nhận. Chống DNS rebinding. |
+| `ALLOWED_ORIGINS` | Các origin trình duyệt được chấp nhận trong header `Origin` (ví dụ `https://app.example.com`), phân tách bằng dấu phẩy. Request không có header `Origin` (client không phải trình duyệt) không bị ảnh hưởng. |
+| `PROTECTED_PATHS` | Pattern đường dẫn không thể sửa đổi, phân tách bằng dấu phẩy. `.git` (ở mọi cấp) luôn được bảo vệ, bất kể giá trị này. |
 | `LOG_LEVEL` | Mức độ chi tiết log: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Đường dẫn đến file JSON registry dự án. |
 | `AUDIT_LOG_FILE` | Đường dẫn đến audit log cho các thao tác có mutation. |
-| `HTTP_REQUEST_LOG_FILE` | Đường dẫn đến HTTP request log. |
+| `HTTP_REQUEST_LOG_FILE` | Đường dẫn log HTTP request. Chỉ chủ sở hữu đọc được (0600), xoay vòng sang `<file>.1` khi đạt 10 MB. Log ghi method, path (không có query string), status và một vài header không nhạy cảm; không bao giờ ghi credential. |
 
 ## Thiết lập bảo mật
 

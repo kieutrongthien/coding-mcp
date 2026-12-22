@@ -39,7 +39,8 @@ All operations persist to the registry JSON file.
 ## Serve options
 
 ```bash
-coding-mcp serve --transport http --host 0.0.0.0 --port 3000 --mode streamable
+# Listening beyond localhost requires authentication (see the security guide)
+ENABLE_AUTH=true AUTH_API_KEYS=change-me:admin:ops coding-mcp serve --transport http --host 0.0.0.0 --port 3000 --mode streamable
 ```
 
 | Flag | Description |
