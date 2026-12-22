@@ -3,7 +3,7 @@ import { bootstrap } from "./bootstrap.js";
 import { createMcpServer } from "../mcp/server.js";
 
 async function main() {
-  const services = bootstrap(process.env.MCP_CONFIG_PATH);
+  const services = bootstrap(process.env.MCP_CONFIG_PATH, undefined, { logDestination: "stderr" });
   if (!services.config.enableStdio) {
     services.logger.warn("STDIO transport disabled by configuration");
     return;

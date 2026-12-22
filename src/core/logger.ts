@@ -3,6 +3,11 @@ import pino from "pino";
 export interface LoggerOptions {
   level: string;
   serviceName?: string;
+  /**
+   * Where log lines go. The stdio transport speaks JSON-RPC on stdout, so any log line
+   * written there corrupts the protocol stream: stdio servers must log to stderr.
+   */
+  destination?: "stdout" | "stderr";
 }
 
 export function createLogger(options: LoggerOptions) {
@@ -23,11 +28,15 @@ export function createLogger(options: LoggerOptions) {
     : process.env.NODE_ENV !== "development";
   const ignoreFields = showTime ? "pid,hostname" : "time,pid,hostname";
 
+  const toStderr = options.destination === "stderr";
+  const stream = toStderr ? process.stderr : process.stdout;
+
   const prettyTransport =
-    process.stdout.isTTY && !forceJsonLogs
+    stream.isTTY && !forceJsonLogs
       ? pino.transport({
           target: "pino-pretty",
           options: {
+            destination: toStderr ? 2 : 1,
             colorize: true,
             translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l",
             ignore: ignoreFields,
@@ -38,7 +47,11 @@ export function createLogger(options: LoggerOptions) {
         })
       : undefined;
 
-  return pino(baseOptions, prettyTransport);
+  if (prettyTransport) {
+    return pino(baseOptions, prettyTransport);
+  }
+
+  return pino(baseOptions, toStderr ? pino.destination({ dest: 2, sync: true }) : undefined);
 }
 
 export type AppLogger = ReturnType<typeof createLogger>;

@@ -34,9 +34,14 @@ export interface AppServices {
   createContext: (operation: string, projectId?: string) => RequestContext;
 }
 
-export function bootstrap(configPath?: string, overrides?: ConfigOverrides): AppServices {
+export interface BootstrapOptions {
+  /** The stdio transport owns stdout for JSON-RPC, so it must log to stderr. */
+  logDestination?: "stdout" | "stderr";
+}
+
+export function bootstrap(configPath?: string, overrides?: ConfigOverrides, options: BootstrapOptions = {}): AppServices {
   const config = loadConfig(configPath, overrides);
-  const logger = createLogger({ level: config.logLevel });
+  const logger = createLogger({ level: config.logLevel, destination: options.logDestination });
 
   const localhostHosts = new Set(["127.0.0.1", "localhost", "::1"]);
   if (config.enableHttp && !config.enableAuth && !localhostHosts.has(config.httpHost)) {

@@ -19,12 +19,16 @@ async function main() {
 
   const args = parseCliArgs(process.argv.slice(2));
 
-  const services = bootstrap(args.configPath ?? process.env.MCP_CONFIG_PATH, {
-    projectsRoots: args.projectsRoots,
-    httpHost: args.host,
-    httpPort: args.port,
-    httpMode: args.mode
-  });
+  const services = bootstrap(
+    args.configPath ?? process.env.MCP_CONFIG_PATH,
+    {
+      projectsRoots: args.projectsRoots,
+      httpHost: args.host,
+      httpPort: args.port,
+      httpMode: args.mode
+    },
+    { logDestination: args.command === "serve" && args.transport === "stdio" ? "stderr" : "stdout" }
+  );
 
   if (args.command === "init") {
     const target = args.folder ?? process.cwd();
