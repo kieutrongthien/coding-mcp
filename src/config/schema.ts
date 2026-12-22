@@ -12,7 +12,7 @@ export const appConfigSchema = z
     enableOtel: z.boolean().default(false),
     otelServiceName: z.string().default("coding-mcp"),
     otelExporterOtlpEndpoint: z.string().default("http://localhost:4318/v1/traces"),
-    otelExporterOtlpHeaders: z.record(z.string()).default({}),
+    otelExporterOtlpHeaders: z.record(z.string(), z.string()).default({}),
     enableAuth: z.boolean().default(false),
     authHeaderName: z.string().default("x-api-key"),
     authApiKeys: z
