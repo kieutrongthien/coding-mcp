@@ -1,7 +1,5 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import type { AppServices } from "./bootstrap.js";
 import { createMcpServer } from "../mcp/server.js";
 import { runWithAuthContext } from "../services/auth/auth-context.js";
@@ -9,11 +7,12 @@ import { SecurityError } from "../core/errors.js";
 import { HttpMetrics } from "../core/http-metrics.js";
 import { isSseMessagePath } from "./http-routes.js";
 import { handlePublicAuthEndpoints } from "./http-oauth.js";
+import { HttpRequestLog, pickHeaders, REQUEST_HEADER_ALLOWLIST, RESPONSE_HEADER_ALLOWLIST } from "./http-request-log.js";
 
-export async function startHttpServer(services: AppServices): Promise<void> {
+export async function startHttpServer(services: AppServices): Promise<Server | undefined> {
   if (!services.config.enableHttp) {
     services.logger.warn("HTTP transport disabled by configuration");
-    return;
+    return undefined;
   }
 
   const streamableTransports = new Map<string, StreamableTransport>();
@@ -21,14 +20,35 @@ export async function startHttpServer(services: AppServices): Promise<void> {
   const sseTransports = new Map<string, SseMessageTransport>();
   const startedAt = Date.now();
   const metrics = new HttpMetrics();
-  ensureParentDir(services.config.httpRequestLogFile);
+  const requestLog = new HttpRequestLog(services.config.httpRequestLogFile, services.logger);
 
   const httpServer = createServer(async (req, res) => {
+    try {
+      await handleHttpRequest(req, res);
+    } catch (error) {
+      // Anything that escapes the handler would otherwise be an unhandled rejection, which
+      // terminates the process: one bad request must never take the server down.
+      handleUnexpectedError(services, res, error);
+    }
+  });
+
+  async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const requestId = crypto.randomUUID();
     const requestStartedAt = Date.now();
-    const requestPath = req.url ?? "";
     const requestMethod = req.method ?? "";
-    const parsedUrl = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+
+    // The Host header is client-controlled and not needed to read the path, so it is not used
+    // to build the URL (a malformed Host made `new URL` throw).
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(req.url ?? "/", "http://localhost");
+    } catch {
+      sendJson(res, 400, { ok: false, error_code: "BAD_REQUEST", message: "Invalid request URL" });
+      return;
+    }
+
+    // Only the path is logged: query strings can carry credentials or session ids.
+    const requestPath = parsedUrl.pathname;
 
     services.logger.info({ request_id: requestId, method: requestMethod, path: requestPath }, "HTTP request received");
 
@@ -46,7 +66,7 @@ export async function startHttpServer(services: AppServices): Promise<void> {
         "HTTP request responded"
       );
 
-      appendHttpRequestLog(services, {
+      requestLog.append({
         timestamp: new Date().toISOString(),
         request_id: requestId,
         method: requestMethod,
@@ -54,11 +74,12 @@ export async function startHttpServer(services: AppServices): Promise<void> {
         status_code: res.statusCode,
         duration_ms: durationMs,
         http_version: req.httpVersion,
-        remote_address: req.socket.remoteAddress,
-        remote_port: req.socket.remotePort,
+        // The socket is already gone when the client aborted mid-request.
+        remote_address: req.socket?.remoteAddress,
+        remote_port: req.socket?.remotePort,
         user_agent: req.headers["user-agent"],
-        request_headers: req.headers,
-        response_headers: res.getHeaders()
+        request_headers: pickHeaders(req.headers, REQUEST_HEADER_ALLOWLIST),
+        response_headers: pickHeaders(res.getHeaders(), RESPONSE_HEADER_ALLOWLIST)
       });
     });
 
@@ -96,7 +117,7 @@ export async function startHttpServer(services: AppServices): Promise<void> {
     } catch (error) {
       handleRequestError(services, req, res, error);
     }
-  });
+  }
 
   await new Promise<void>((resolve) => {
     httpServer.listen(services.config.httpPort, services.config.httpHost, () => {
@@ -111,6 +132,8 @@ export async function startHttpServer(services: AppServices): Promise<void> {
       resolve();
     });
   });
+
+  return httpServer;
 }
 
 function handleProbeEndpoints(
@@ -282,19 +305,19 @@ function sendJson(
   res.end(JSON.stringify(payload));
 }
 
-function appendHttpRequestLog(
-  services: AppServices,
-  payload: Record<string, unknown>
-): void {
-  fs.appendFile(services.config.httpRequestLogFile, `${JSON.stringify(payload)}\n`, "utf8", (error) => {
-    if (error) {
-      services.logger.warn({ error }, "Failed to append HTTP request log");
-    }
-  });
-}
+function handleUnexpectedError(services: AppServices, res: ServerResponse, error: unknown): void {
+  services.logger.error({ error }, "Unhandled error while serving HTTP request");
 
-function ensureParentDir(filePath: string): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  if (res.headersSent || res.writableEnded || res.destroyed) {
+    res.destroy();
+    return;
+  }
+
+  try {
+    sendJson(res, 500, { ok: false, error_code: "INTERNAL_ERROR", message: "internal error" });
+  } catch {
+    res.destroy();
+  }
 }
 
 type StreamableTransport = {
