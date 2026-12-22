@@ -50,9 +50,9 @@ export async function handlePublicAuthEndpoints(input: {
         registration_endpoint: `${baseUrl}/oauth/register`,
         grant_types_supported: ["client_credentials"],
         token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"],
-        response_types_supported: [],
-        scopes_supported: ["read", "write", "admin"],
-        code_challenge_methods_supported: ["S256"]
+        // Machine-to-machine only: there is no authorization endpoint, so no response types,
+        // no PKCE, and no scopes (the role comes from the API key itself).
+        response_types_supported: []
       },
       { "access-control-allow-origin": "*" }
     );

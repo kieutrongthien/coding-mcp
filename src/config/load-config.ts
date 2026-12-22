@@ -31,6 +31,8 @@ export function loadConfig(configPath?: string, overrides?: ConfigOverrides): Ap
     httpHost: process.env.HTTP_HOST,
     httpPort: parseNumber(process.env.HTTP_PORT),
     httpMode: parseHttpMode(process.env.HTTP_MODE),
+    publicBaseUrl: process.env.PUBLIC_BASE_URL,
+    trustProxy: parseBoolean(process.env.TRUST_PROXY),
     maxFileSize: parseNumber(process.env.MAX_FILE_SIZE),
     maxOutputSize: parseNumber(process.env.MAX_OUTPUT_SIZE),
     commandTimeoutMs: parseNumber(process.env.COMMAND_TIMEOUT_MS),

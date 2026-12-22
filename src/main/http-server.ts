@@ -7,7 +7,20 @@ import { SecurityError } from "../core/errors.js";
 import { HttpMetrics } from "../core/http-metrics.js";
 import { isSseMessagePath } from "./http-routes.js";
 import { handlePublicAuthEndpoints } from "./http-oauth.js";
+import { resolveBaseUrl, resolveClientAddress } from "./http-base-url.js";
+import { FailureRateLimiter } from "../core/failure-rate-limiter.js";
 import { HttpRequestLog, pickHeaders, REQUEST_HEADER_ALLOWLIST, RESPONSE_HEADER_ALLOWLIST } from "./http-request-log.js";
+
+// Failed authentications allowed per client address and window before requests get a 429.
+const AUTH_FAILURE_LIMIT = 10;
+const AUTH_FAILURE_WINDOW_MS = 60_000;
+
+const UNTHROTTLED_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
+
+// Probes and public discovery documents never need credentials, so they are never throttled.
+function isAuthThrottledPath(pathname: string): boolean {
+  return !UNTHROTTLED_PATHS.has(pathname) && !pathname.startsWith("/.well-known/");
+}
 
 export async function startHttpServer(services: AppServices): Promise<Server | undefined> {
   if (!services.config.enableHttp) {
@@ -21,6 +34,8 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
   const startedAt = Date.now();
   const metrics = new HttpMetrics();
   const requestLog = new HttpRequestLog(services.config.httpRequestLogFile, services.logger);
+  const authFailures = new FailureRateLimiter(AUTH_FAILURE_LIMIT, AUTH_FAILURE_WINDOW_MS);
+  const getRequestBaseUrl = (req: IncomingMessage) => resolveBaseUrl(req, services.config);
 
   const httpServer = createServer(async (req, res) => {
     try {
@@ -49,10 +64,16 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
 
     // Only the path is logged: query strings can carry credentials or session ids.
     const requestPath = parsedUrl.pathname;
+    const throttled = services.authz.enabled && isAuthThrottledPath(requestPath);
+    const clientAddress = resolveClientAddress(req, services.config.trustProxy);
 
     services.logger.info({ request_id: requestId, method: requestMethod, path: requestPath }, "HTTP request received");
 
     res.once("finish", () => {
+      if (throttled && res.statusCode === 401) {
+        authFailures.recordFailure(clientAddress);
+      }
+
       const durationMs = Date.now() - requestStartedAt;
       metrics.recordRequest({ statusCode: res.statusCode, durationMs });
       services.logger.info(
@@ -82,6 +103,16 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
         response_headers: pickHeaders(res.getHeaders(), RESPONSE_HEADER_ALLOWLIST)
       });
     });
+
+    if (throttled && authFailures.isBlocked(clientAddress)) {
+      sendJson(
+        res,
+        429,
+        { ok: false, error_code: "TOO_MANY_REQUESTS", message: "Too many failed authentication attempts" },
+        { "Retry-After": String(authFailures.retryAfterSeconds(clientAddress)) }
+      );
+      return;
+    }
 
     if (await handlePublicAuthEndpoints({ services, req, res, parsedUrl, sendJson, getRequestBaseUrl })) {
       return;
@@ -115,7 +146,7 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
           })
       );
     } catch (error) {
-      handleRequestError(services, req, res, error);
+      handleRequestError(services, req, res, error, getRequestBaseUrl);
     }
   }
 
@@ -269,7 +300,13 @@ async function handleSseRequest(
   return true;
 }
 
-function handleRequestError(services: AppServices, req: IncomingMessage, res: ServerResponse, error: unknown): void {
+function handleRequestError(
+  services: AppServices,
+  req: IncomingMessage,
+  res: ServerResponse,
+  error: unknown,
+  getRequestBaseUrl: (req: IncomingMessage) => string
+): void {
   if (services.authz.enabled && error instanceof SecurityError) {
     const message = error instanceof Error ? error.message : "Unauthorized";
     const resourceMetadataUrl = `${getRequestBaseUrl(req)}/.well-known/oauth-protected-resource`;
@@ -370,16 +407,4 @@ function readSingleHeaderValue(value: string | string[] | undefined): string | u
   }
 
   return Array.isArray(value) ? value[0] : value;
-}
-
-/**
- * Derives the base URL from the incoming request's Host header.
- * Respects X-Forwarded-Proto for reverse-proxy deployments.
- */
-function getRequestBaseUrl(req: import("node:http").IncomingMessage): string {
-  const host = req.headers["x-forwarded-host"] ?? req.headers["host"] ?? "localhost";
-  const proto = req.headers["x-forwarded-proto"] ?? "http";
-  const hostStr = Array.isArray(host) ? host[0] : host;
-  const protoStr = Array.isArray(proto) ? proto[0] : proto;
-  return `${protoStr}://${hostStr}`;
 }

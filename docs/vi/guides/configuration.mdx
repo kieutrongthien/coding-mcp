@@ -16,6 +16,8 @@ Bạn có thể dùng `.env`, biến môi trường, hoặc `MCP_CONFIG_PATH` v�
 | `HTTP_HOST` | Địa chỉ bind của HTTP server. Mặc định: `127.0.0.1`. |
 | `HTTP_PORT` | Cổng của HTTP server. Mặc định: `3000`. |
 | `HTTP_MODE` | Chế độ HTTP transport: `streamable` hoặc `sse`. |
+| `PUBLIC_BASE_URL` | URL công khai mà client dùng để truy cập server (ví dụ `https://mcp.example.com`). Dùng trong metadata OAuth discovery và header `WWW-Authenticate`. Nên đặt khi server chạy sau reverse proxy. Nếu không đặt, giá trị được suy ra từ header `Host`. |
+| `TRUST_PROXY` | `true` để tin `X-Forwarded-Host`, `X-Forwarded-Proto` và `X-Forwarded-For` từ reverse proxy do bạn kiểm soát. Mặc định `false`: các header này bị bỏ qua. |
 | `MAX_FILE_SIZE` | Kích thước file tối đa cho thao tác đọc (bytes). |
 | `MAX_OUTPUT_SIZE` | Kích thước output tối đa cho command hoặc resource (bytes). |
 | `COMMAND_TIMEOUT_MS` | Timeout cho việc thực thi command (milliseconds). |

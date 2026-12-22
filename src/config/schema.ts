@@ -27,6 +27,12 @@ export const appConfigSchema = z
     httpHost: z.string().default("127.0.0.1"),
     httpPort: z.number().int().positive().default(3000),
     httpMode: z.enum(["streamable", "sse"]).default("streamable"),
+    publicBaseUrl: z
+      .string()
+      .url()
+      .refine((value) => /^https?:\/\//i.test(value), "PUBLIC_BASE_URL must start with http:// or https://")
+      .optional(),
+    trustProxy: z.boolean().default(false),
     maxFileSize: z.number().int().positive().default(1024 * 1024),
     maxOutputSize: z.number().int().positive().default(128 * 1024),
     commandTimeoutMs: z.number().int().positive().default(120_000),

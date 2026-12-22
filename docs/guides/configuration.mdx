@@ -16,6 +16,8 @@ Use `.env`, environment variables, or `MCP_CONFIG_PATH` with a JSON/YAML file.
 | `HTTP_HOST` | HTTP server bind address. Default: `127.0.0.1`. |
 | `HTTP_PORT` | HTTP server port. Default: `3000`. |
 | `HTTP_MODE` | HTTP transport mode: `streamable` or `sse`. |
+| `PUBLIC_BASE_URL` | Public URL clients use to reach the server (for example `https://mcp.example.com`). Used in OAuth discovery metadata and the `WWW-Authenticate` challenge. Set it when the server runs behind a reverse proxy. If unset, it is derived from the `Host` header. |
+| `TRUST_PROXY` | `true` to trust `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-For` from a reverse proxy you control. Default `false`: those headers are ignored. |
 | `MAX_FILE_SIZE` | Maximum file size for read operations (bytes). |
 | `MAX_OUTPUT_SIZE` | Maximum command or resource output size (bytes). |
 | `COMMAND_TIMEOUT_MS` | Timeout for command execution (milliseconds). |

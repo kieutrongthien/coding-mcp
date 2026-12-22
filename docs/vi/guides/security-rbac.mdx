@@ -41,9 +41,26 @@ x-api-key: editor-key
 | Command allowlist | Chỉ lệnh trong `ALLOWED_COMMANDS` mới được thực thi |
 | Giới hạn kích thước output | Output của command và resource bị cắt tại `MAX_OUTPUT_SIZE` |
 | Khóa theo project | Thao tác mutation dùng lock theo từng project để tránh race condition |
+| Giới hạn xác thực sai | Sau 10 lần xác thực thất bại trong 60 giây, địa chỉ client nhận `429` kèm `Retry-After`. Health probe và tài liệu discovery không bao giờ bị giới hạn |
+
+## Tương thích OAuth
+
+Một số MCP client bắt buộc phải qua OAuth discovery mới kết nối. Khi `ENABLE_AUTH=true`, server cung cấp một lớp OAuth tối giản để các client đó dùng được API key:
+
+- `GET /.well-known/oauth-protected-resource` và `GET /.well-known/oauth-authorization-server`
+- `POST /oauth/token` (`client_credentials`): gửi API key làm `client_secret`
+- `POST /oauth/register`: trả lại chính API key làm client secret
+
+Đây **không** phải một OAuth server đầy đủ:
+
+- Access token chính là API key. Ai có token là có key, và token chỉ thu hồi được bằng cách xóa hoặc đổi API key đó.
+- Không có authorization endpoint, PKCE hay scope. Vai trò luôn lấy từ API key.
+- Các URL được quảng bá lấy từ `PUBLIC_BASE_URL`. Nếu không đặt, chúng được suy ra từ header `Host`, và header `X-Forwarded-*` chỉ được dùng khi `TRUST_PROXY=true`.
 
 ## Khuyến nghị vận hành
 
+- Sau reverse proxy, đặt `PUBLIC_BASE_URL` là URL công khai và chỉ bật `TRUST_PROXY=true` nếu proxy ghi đè `X-Forwarded-*`
+- Coi OAuth access token như API key: không ghi log và không chia sẻ
 - Luân phiên API keys định kỳ
 - Dùng key riêng cho từng môi trường
 - Giới hạn admin keys cho automation đáng tin cậy
