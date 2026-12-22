@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import path from "node:path";
 import type { AppLogger } from "./logger.js";
+import { ensurePrivateFile } from "./private-file.js";
 
 export interface AuditEvent {
   timestamp: string;
@@ -16,7 +16,7 @@ export class AuditLogger {
     private readonly auditLogFile: string,
     private readonly logger: AppLogger
   ) {
-    ensureParentDir(this.auditLogFile);
+    ensurePrivateFile(this.auditLogFile);
   }
 
   append(event: AuditEvent): void {
@@ -24,9 +24,4 @@ export class AuditLogger {
     fs.appendFileSync(this.auditLogFile, `${line}\n`, "utf8");
     this.logger.info({ event }, "Audit event recorded");
   }
-}
-
-function ensureParentDir(filePath: string): void {
-  const dir = path.dirname(filePath);
-  fs.mkdirSync(dir, { recursive: true });
 }

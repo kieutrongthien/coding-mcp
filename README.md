@@ -266,7 +266,7 @@ Use environment variables directly or provide a JSON/YAML config file via `MCP_C
 | `LOG_LEVEL` | Log verbosity: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Path to the project registry JSON file. |
 | `AUDIT_LOG_FILE` | Path to the audit log for mutating operations. |
-| `HTTP_REQUEST_LOG_FILE` | Path to the HTTP request log. |
+| `HTTP_REQUEST_LOG_FILE` | Path to the HTTP request log. Owner-only (0600), rotated to `<file>.1` at 10 MB. It records the method, path (no query string), status and a few non-sensitive headers; credentials are never logged. |
 
 ### Security settings
 

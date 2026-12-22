@@ -26,7 +26,7 @@ Bạn có thể dùng `.env`, biến môi trường, hoặc `MCP_CONFIG_PATH` v�
 | `LOG_LEVEL` | Mức độ chi tiết log: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Đường dẫn đến file JSON registry dự án. |
 | `AUDIT_LOG_FILE` | Đường dẫn đến audit log cho các thao tác có mutation. |
-| `HTTP_REQUEST_LOG_FILE` | Đường dẫn đến HTTP request log. |
+| `HTTP_REQUEST_LOG_FILE` | Đường dẫn log HTTP request. Chỉ chủ sở hữu đọc được (0600), xoay vòng sang `<file>.1` khi đạt 10 MB. Log ghi method, path (không có query string), status và một vài header không nhạy cảm; không bao giờ ghi credential. |
 
 ## Thiết lập bảo mật
 
