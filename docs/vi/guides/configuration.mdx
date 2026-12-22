@@ -22,7 +22,7 @@ Bạn có thể dùng `.env`, biến môi trường, hoặc `MCP_CONFIG_PATH` v�
 | `RETRY_MAX_ATTEMPTS` | Số lần retry khi gặp lỗi tạm thời. |
 | `RETRY_BASE_DELAY_MS` | Thời gian chờ cơ bản giữa các lần retry (milliseconds). |
 | `ALLOWED_COMMANDS` | Danh sách lệnh cho phép bởi `run_command_safe`, phân tách bằng dấu phẩy. |
-| `PROTECTED_PATHS` | Pattern đường dẫn không thể sửa đổi, phân tách bằng dấu phẩy. |
+| `PROTECTED_PATHS` | Pattern đường dẫn không thể sửa đổi, phân tách bằng dấu phẩy. `.git` (ở mọi cấp) luôn được bảo vệ, bất kể giá trị này. |
 | `LOG_LEVEL` | Mức độ chi tiết log: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Đường dẫn đến file JSON registry dự án. |
 | `AUDIT_LOG_FILE` | Đường dẫn đến audit log cho các thao tác có mutation. |

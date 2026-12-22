@@ -36,7 +36,7 @@ x-api-key: editor-key
 | Control | Description |
 |---------|-------------|
 | Path traversal prevention | All paths are resolved within the project root boundary |
-| Protected-path blocking | Configured `PROTECTED_PATHS` cannot be mutated |
+| Protected-path blocking | Configured `PROTECTED_PATHS` and git metadata (`.git`, at any depth, including via symlinks) cannot be mutated |
 | Confirm flags | Destructive operations require explicit `confirm: true` |
 | Command allowlist | Only commands in `ALLOWED_COMMANDS` can be executed |
 | Output size limits | Command and resource outputs are truncated at `MAX_OUTPUT_SIZE` |

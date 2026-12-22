@@ -36,7 +36,7 @@ x-api-key: editor-key
 | Kiểm soát | Mô tả |
 |-----------|-------|
 | Chống path traversal | Mọi path đều được resolve trong boundary root của project |
-| Chặn protected-path | Các `PROTECTED_PATHS` đã cấu hình không thể bị mutation |
+| Chặn protected-path | Các `PROTECTED_PATHS` đã cấu hình và metadata git (`.git`, ở mọi cấp, kể cả qua symlink) không thể bị mutation |
 | Confirm flags | Thao tác phá hủy yêu cầu `confirm: true` tường minh |
 | Command allowlist | Chỉ lệnh trong `ALLOWED_COMMANDS` mới được thực thi |
 | Giới hạn kích thước output | Output của command và resource bị cắt tại `MAX_OUTPUT_SIZE` |

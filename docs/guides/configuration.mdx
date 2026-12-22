@@ -22,7 +22,7 @@ Use `.env`, environment variables, or `MCP_CONFIG_PATH` with a JSON/YAML file.
 | `RETRY_MAX_ATTEMPTS` | Number of retry attempts for transient failures. |
 | `RETRY_BASE_DELAY_MS` | Base delay between retries (milliseconds). |
 | `ALLOWED_COMMANDS` | Comma-separated list of commands permitted by `run_command_safe`. |
-| `PROTECTED_PATHS` | Comma-separated path patterns that cannot be modified. |
+| `PROTECTED_PATHS` | Comma-separated path patterns that cannot be modified. `.git` (at any depth) is always protected, whatever this is set to. |
 | `LOG_LEVEL` | Log verbosity: `trace`, `debug`, `info`, `warn`, `error`. |
 | `REGISTRY_FILE` | Path to the project registry JSON file. |
 | `AUDIT_LOG_FILE` | Path to the audit log for mutating operations. |

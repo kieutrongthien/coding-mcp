@@ -27,5 +27,46 @@ export class PathGuard {
         targetPath: normalized
       });
     }
+
+    // Check again on the real location so a symlink inside the project cannot be used
+    // to reach a protected path (e.g. link -> .git) or to leave the project root.
+    const realRoot = realpathOrSelf(projectRoot);
+    const realTarget = realpathOfNearestAncestor(normalized);
+    const relative = path.relative(realRoot, realTarget);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+      throw new SecurityError("Path resolves outside project root", { targetPath: normalized });
+    }
+
+    if (isProtectedPath(realRoot, realTarget, this.options.protectedPaths)) {
+      throw new SecurityError("Operation blocked for protected path", {
+        targetPath: normalized
+      });
+    }
   }
+}
+
+function realpathOrSelf(target: string): string {
+  try {
+    return fs.realpathSync(target);
+  } catch {
+    return path.resolve(target);
+  }
+}
+
+// Resolves symlinks in the longest existing prefix of the path and re-appends the rest,
+// so the check also works for files that are about to be created.
+function realpathOfNearestAncestor(target: string): string {
+  let current = target;
+  const rest: string[] = [];
+
+  while (!fs.existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return target;
+    }
+    rest.unshift(path.basename(current));
+    current = parent;
+  }
+
+  return path.join(realpathOrSelf(current), ...rest);
 }

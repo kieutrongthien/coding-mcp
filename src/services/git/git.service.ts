@@ -1,6 +1,6 @@
 import type { ProjectMetadata } from "../../core/types.js";
 import { GitRunner } from "./git-runner.js";
-import { assertGitSuccess, validateCommitMessage } from "./git-helpers.js";
+import { assertGitSuccess, assertSafeGitArg, validateCommitMessage } from "./git-helpers.js";
 
 export interface GitServiceOptions {
   timeoutMs: number;
@@ -39,13 +39,15 @@ export class GitService {
   }
 
   async checkoutNewBranch(project: ProjectMetadata, branch: string) {
+    assertSafeGitArg(branch, "branch");
     const result = await this.run(project, ["checkout", "-b", branch]);
     assertGitSuccess(result, "checkout_new_branch");
     return result;
   }
 
   async checkoutBranch(project: ProjectMetadata, branch: string) {
-    const result = await this.run(project, ["checkout", branch]);
+    assertSafeGitArg(branch, "branch");
+    const result = await this.run(project, ["checkout", branch, "--"]);
     assertGitSuccess(result, "checkout_branch");
     return result;
   }
@@ -55,11 +57,11 @@ export class GitService {
   }
 
   async add(project: ProjectMetadata, paths: string[]) {
-    return await this.run(project, ["add", ...paths]);
+    return await this.run(project, ["add", "--", ...paths]);
   }
 
   async restore(project: ProjectMetadata, paths: string[], staged: boolean) {
-    return await this.run(project, staged ? ["restore", "--staged", ...paths] : ["restore", ...paths]);
+    return await this.run(project, staged ? ["restore", "--staged", "--", ...paths] : ["restore", "--", ...paths]);
   }
 
   async commit(project: ProjectMetadata, message: string) {
@@ -68,6 +70,13 @@ export class GitService {
   }
 
   async push(project: ProjectMetadata, remote?: string, branch?: string, setUpstream = false) {
+    if (remote) {
+      assertSafeGitArg(remote, "remote");
+    }
+    if (branch) {
+      assertSafeGitArg(branch, "branch");
+    }
+
     const args = ["push"];
     if (setUpstream && remote && branch) {
       args.push("-u", remote, branch);
@@ -88,10 +97,12 @@ export class GitService {
   }
 
   async show(project: ProjectMetadata, ref = "HEAD") {
+    assertSafeGitArg(ref, "ref");
     return await this.run(project, ["show", ref]);
   }
 
   async createTag(project: ProjectMetadata, tag: string, message?: string) {
+    assertSafeGitArg(tag, "tag");
     const args = message ? ["tag", "-a", tag, "-m", message] : ["tag", tag];
     return await this.run(project, args);
   }
