@@ -9,6 +9,7 @@ import { isSseMessagePath } from "./http-routes.js";
 import { handlePublicAuthEndpoints } from "./http-oauth.js";
 import { resolveBaseUrl, resolveClientAddress } from "./http-base-url.js";
 import { FailureRateLimiter } from "../core/failure-rate-limiter.js";
+import { assertSafeHttpExposure, createRequestGuard } from "./http-security.js";
 import { HttpRequestLog, pickHeaders, REQUEST_HEADER_ALLOWLIST, RESPONSE_HEADER_ALLOWLIST } from "./http-request-log.js";
 
 // Failed authentications allowed per client address and window before requests get a 429.
@@ -28,6 +29,12 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
     return undefined;
   }
 
+  const exposure = assertSafeHttpExposure(services.config);
+  if (exposure.warning) {
+    services.logger.warn(exposure.warning);
+  }
+
+  const requestGuard = createRequestGuard(services.config);
   const streamableTransports = new Map<string, StreamableTransport>();
   const sseModule = services.config.httpMode === "sse" ? await import("@modelcontextprotocol/sdk/server/sse.js") : undefined;
   const sseTransports = new Map<string, SseMessageTransport>();
@@ -103,6 +110,12 @@ export async function startHttpServer(services: AppServices): Promise<Server | u
         response_headers: pickHeaders(res.getHeaders(), RESPONSE_HEADER_ALLOWLIST)
       });
     });
+
+    const verdict = requestGuard(req);
+    if (!verdict.allowed) {
+      sendJson(res, 403, { ok: false, error_code: verdict.code, message: verdict.message });
+      return;
+    }
 
     if (throttled && authFailures.isBlocked(clientAddress)) {
       sendJson(

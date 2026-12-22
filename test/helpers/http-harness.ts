@@ -48,8 +48,16 @@ export async function startHarness(extraEnv: Record<string, string> = {}): Promi
     vi.stubEnv(key, value);
   }
 
-  const services = bootstrap();
-  const server = (await startHttpServer(services)) as Server;
+  let services: ReturnType<typeof bootstrap>;
+  let server: Server;
+  try {
+    services = bootstrap();
+    server = (await startHttpServer(services)) as Server;
+  } catch (error) {
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
 
   return {
     port,

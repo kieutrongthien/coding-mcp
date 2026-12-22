@@ -38,10 +38,19 @@ x-api-key: editor-key
 | Chống path traversal | Mọi path đều được resolve trong boundary root của project |
 | Chặn protected-path | Các `PROTECTED_PATHS` đã cấu hình và metadata git (`.git`, ở mọi cấp, kể cả qua symlink) không thể bị mutation |
 | Confirm flags | Thao tác phá hủy yêu cầu `confirm: true` tường minh |
-| Command allowlist | Chỉ lệnh trong `ALLOWED_COMMANDS` mới được thực thi |
+| Command allowlist | Chỉ lệnh trong `ALLOWED_COMMANDS` mới được thực thi (xem lưu ý bên dưới: đây không phải sandbox) |
+| Môi trường của lệnh | Lệnh và git chỉ nhận một môi trường cơ bản, không bao giờ thấy secret của server (`AUTH_*`, header OTLP); tên biến bổ sung đặt trong `COMMAND_ENV_PASSTHROUGH` |
+| Thư mục làm việc | `cwd` của lệnh phải là thư mục có thật bên trong project, đã resolve symlink |
+| Giới hạn đọc | Đọc, liệt kê, tìm kiếm và resource đều resolve symlink và không ra khỏi project root; glob không được chứa `..` hay đường dẫn tuyệt đối |
+| Kiểm tra Host/Origin | Khi bind localhost (hoặc có `ALLOWED_HOSTS`/`ALLOWED_ORIGINS`), request có `Host` hoặc `Origin` lạ nhận `403` (chống DNS rebinding) |
+| Kiểm tra phơi bày | Lắng nghe ngoài localhost mà không có xác thực sẽ bị từ chối trừ khi đặt `ALLOW_INSECURE_HTTP=true` |
 | Giới hạn kích thước output | Output của command và resource bị cắt tại `MAX_OUTPUT_SIZE` |
 | Khóa theo project | Thao tác mutation dùng lock theo từng project để tránh race condition |
 | Giới hạn xác thực sai | Sau 10 lần xác thực thất bại trong 60 giây, địa chỉ client nhận `429` kèm `Retry-After`. Health probe và tài liệu discovery không bao giờ bị giới hạn |
+
+## Allowlist lệnh không phải sandbox
+
+`ALLOWED_COMMANDS` quyết định chương trình nào được khởi chạy, không quyết định chương trình đó làm gì. Cho phép một interpreter hay công cụ build (`node`, `python`, `npm`, `make`, `cargo`...) nghĩa là người được chạy lệnh có thể thực thi mã tùy ý với quyền của user chạy server, ví dụ qua `node -e`, một script trong `package.json` hoặc `Makefile` vừa bị sửa bằng lời gọi ghi file. Hãy coi quyền `editor` là quyền thực thi mã, chạy server bằng một user riêng không đặc quyền, và dùng container hoặc VM nếu bạn không hoàn toàn tin các agent kết nối tới.
 
 ## Tương thích OAuth
 

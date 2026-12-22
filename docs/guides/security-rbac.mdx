@@ -38,10 +38,19 @@ x-api-key: editor-key
 | Path traversal prevention | All paths are resolved within the project root boundary |
 | Protected-path blocking | Configured `PROTECTED_PATHS` and git metadata (`.git`, at any depth, including via symlinks) cannot be mutated |
 | Confirm flags | Destructive operations require explicit `confirm: true` |
-| Command allowlist | Only commands in `ALLOWED_COMMANDS` can be executed |
+| Command allowlist | Only commands in `ALLOWED_COMMANDS` can be executed (see the note below: this is not a sandbox) |
+| Command environment | Commands and git get a basic environment only, never the server's secrets (`AUTH_*`, OTLP headers); extra names go in `COMMAND_ENV_PASSTHROUGH` |
+| Working directory | `cwd` for commands must be an existing directory inside the project, symlinks resolved |
+| Read confinement | Reads, listings, searches and resources resolve symlinks and cannot leave the project root; glob patterns cannot contain `..` or absolute paths |
+| Host/Origin validation | On a localhost bind (or with `ALLOWED_HOSTS`/`ALLOWED_ORIGINS`), requests with a foreign `Host` or `Origin` get `403` (DNS rebinding) |
+| Exposure check | Listening beyond localhost without authentication is refused unless `ALLOW_INSECURE_HTTP=true` |
 | Output size limits | Command and resource outputs are truncated at `MAX_OUTPUT_SIZE` |
 | Per-project locking | Mutating operations use a per-project lock to prevent race conditions |
 | Auth failure throttling | After 10 failed authentications in 60 seconds, a client address gets `429` with `Retry-After`. Health probes and discovery documents are never throttled |
+
+## The command allowlist is not a sandbox
+
+`ALLOWED_COMMANDS` decides which programs may start, not what they do. Allowing an interpreter or a build tool (`node`, `python`, `npm`, `make`, `cargo`...) lets whoever may run commands execute arbitrary code as the server's user, for example through `node -e`, a `package.json` script or a `Makefile` that a file-write call just changed. Treat `editor` access as code execution, give the server its own unprivileged user, and run it in a container or VM if you do not fully trust the agents connecting to it.
 
 ## OAuth compatibility
 

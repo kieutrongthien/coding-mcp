@@ -75,7 +75,8 @@ describe("OAuth discovery metadata", () => {
   });
 
   it("points the 401 challenge at the configured base URL and cannot be header-injected", async () => {
-    harness = await startHarness({ ...authEnv, PUBLIC_BASE_URL: "https://mcp.example.com" });
+    // Bound beyond loopback (auth is on) so the Host header is not validated and reaches the 401 path.
+    harness = await startHarness({ ...authEnv, HTTP_HOST: "0.0.0.0", PUBLIC_BASE_URL: "https://mcp.example.com" });
 
     const response = await rawRequest(harness.port, `POST /mcp HTTP/1.1\r\nHost: a"b\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
 

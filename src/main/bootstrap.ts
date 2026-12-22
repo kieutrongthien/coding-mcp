@@ -43,17 +43,6 @@ export function bootstrap(configPath?: string, overrides?: ConfigOverrides, opti
   const config = loadConfig(configPath, overrides);
   const logger = createLogger({ level: config.logLevel, destination: options.logDestination });
 
-  const localhostHosts = new Set(["127.0.0.1", "localhost", "::1"]);
-  if (config.enableHttp && !config.enableAuth && !localhostHosts.has(config.httpHost)) {
-    logger.warn(
-      {
-        host: config.httpHost,
-        port: config.httpPort
-      },
-      "HTTP transport is exposed without auth; enable auth or bind to localhost"
-    );
-  }
-
   const audit = new AuditLogger(path.resolve(config.auditLogFile), logger);
   const locks = new ProjectLockManager();
 
@@ -69,14 +58,16 @@ export function bootstrap(configPath?: string, overrides?: ConfigOverrides, opti
   const filesystem = new FileSystemService(pathGuard);
   const patch = new PatchService(pathGuard);
 
-  const git = new GitService(new GitRunner(), {
+  const git = new GitService(new GitRunner({ envPassthrough: config.commandEnvPassthrough }), {
     timeoutMs: config.commandTimeoutMs,
     maxOutputSize: config.maxOutputSize,
     retryMaxAttempts: config.retryMaxAttempts,
     retryBaseDelayMs: config.retryBaseDelayMs
   });
 
-  const commands = new CommandRunnerService(new CommandPolicy({ allowedCommands: config.allowedCommands }));
+  const commands = new CommandRunnerService(new CommandPolicy({ allowedCommands: config.allowedCommands }), {
+    envPassthrough: config.commandEnvPassthrough
+  });
   const authz = new AuthzService({
     enabled: config.enableAuth,
     headerName: config.authHeaderName,
